@@ -1,0 +1,4 @@
+const router=require("express").Router(),Conversation=require("../models/Conversation"),User=require("../models/User"),protect=require("../middleware/auth");
+router.get("/",protect,async(req,res)=>{const cs=await Conversation.find({members:req.user._id}).populate("members","name username avatar status jobTitle").populate("lastMessage","text createdAt sender").sort({updatedAt:-1});res.json({success:true,conversations:cs})});
+router.post("/",protect,async(req,res)=>{const other=await User.findById(req.body.userId);if(!other||other._id.equals(req.user._id))return res.status(400).json({success:false,message:"Invalid user"});let c=await Conversation.findOne({members:{$all:[req.user._id,other._id]},$expr:{$eq:[{$size:"$members"},2]}});if(!c)c=await Conversation.create({members:[req.user._id,other._id]});c=await Conversation.findById(c._id).populate("members","name username avatar status jobTitle");res.json({success:true,conversation:c})});
+module.exports=router;

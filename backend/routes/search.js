@@ -1,0 +1,3 @@
+const router=require("express").Router(),Message=require("../models/Message"),User=require("../models/User"),Channel=require("../models/Channel"),protect=require("../middleware/auth");
+router.get("/",protect,async(req,res)=>{const q=(req.query.q||"").trim();if(q.length<2)return res.json({success:true,users:[],channels:[],messages:[]});const rx=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i");res.json({success:true,users:await User.find({$or:[{name:rx},{username:rx}]}).select("name username avatar status jobTitle").limit(10),channels:await Channel.find({name:rx}).select("name description workspace").limit(10),messages:await Message.find({text:rx}).populate("sender","name avatar").populate("channel","name").sort({createdAt:-1}).limit(20)})});
+module.exports=router;

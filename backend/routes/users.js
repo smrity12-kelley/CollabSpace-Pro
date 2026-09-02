@@ -1,0 +1,4 @@
+const router=require("express").Router(),User=require("../models/User"),Message=require("../models/Message"),Workspace=require("../models/Workspace"),protect=require("../middleware/auth");
+router.get("/directory",protect,async(req,res)=>res.json({success:true,users:await User.find({_id:{$ne:req.user._id}}).select("name username email avatar bio jobTitle location skills status lastSeen").sort({name:1}).limit(100)}));
+router.get("/:id",protect,async(req,res)=>{const u=await User.findById(req.params.id).select("-password");if(!u)return res.status(404).json({success:false,message:"User not found"});const [messages,workspaces]=await Promise.all([Message.countDocuments({sender:u._id}),Workspace.countDocuments({"members.user":u._id})]);res.json({success:true,user:u,stats:{messages,workspaces}})});
+module.exports=router;

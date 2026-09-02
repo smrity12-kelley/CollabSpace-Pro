@@ -1,0 +1,7 @@
+const router=require("express").Router(),Task=require("../models/Task"),protect=require("../middleware/auth"),{getWorkspace}=require("../middleware/permissions");
+router.get("/:workspaceId",protect,getWorkspace,async(req,res)=>res.json({success:true,tasks:await Task.find({workspace:req.params.workspaceId}).populate("assignee","name avatar status").populate("createdBy","name avatar").populate("comments.user","name avatar").sort({createdAt:-1})}));
+router.post("/:workspaceId",protect,getWorkspace,async(req,res)=>{const t=await Task.create({...req.body,workspace:req.params.workspaceId,createdBy:req.user._id});res.status(201).json({success:true,task:await Task.findById(t._id).populate("assignee","name avatar status")})});
+router.put("/:id",protect,async(req,res)=>{const t=await Task.findById(req.params.id);if(!t)return res.status(404).json({success:false,message:"Task not found"});["title","description","assignee","priority","status","dueDate"].forEach(k=>{if(req.body[k]!==undefined)t[k]=req.body[k]});await t.save();res.json({success:true,task:t})});
+router.delete("/:id",protect,async(req,res)=>{await Task.findByIdAndDelete(req.params.id);res.json({success:true})});
+router.post("/:id/comments",protect,async(req,res)=>{const t=await Task.findById(req.params.id);t.comments.push({user:req.user._id,text:req.body.text});await t.save();res.json({success:true,task:await Task.findById(t._id).populate("comments.user","name avatar")})});
+module.exports=router;
