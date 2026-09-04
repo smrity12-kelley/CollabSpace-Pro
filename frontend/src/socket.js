@@ -7,7 +7,8 @@ let socket = null;
 
 export function getSocket() {
   if (!socket) {
-    const token = localStorage.getItem("token");
+    const token =
+      localStorage.getItem("collab_token") || localStorage.getItem("token");
 
     socket = io(SOCKET_URL, {
       auth: {

@@ -13,6 +13,8 @@ import {
   Check,
   MessageSquare,
   ChevronRight,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { useParams, Link } from "react-router-dom";
 import api from "../services/api";
@@ -179,9 +181,17 @@ export default function Workspace() {
 
   async function reactToMessage(message, emoji) {
     try {
-      await api.post(`/messages/${message._id}/reactions`, {
+      const response = await api.post(`/messages/${message._id}/reaction`, {
         emoji,
       });
+
+      setMessages((current) =>
+        current.map((item) =>
+          item._id === message._id
+            ? { ...item, reactions: response.data.reactions }
+            : item
+        )
+      );
     } catch (error) {
       console.error("Failed to react to message:", error);
     }
@@ -195,8 +205,7 @@ export default function Workspace() {
     }
 
     try {
-      const response = await api.post("/channels", {
-        workspaceId: id,
+      const response = await api.post(`/channels/${id}`, {
         name: channelForm.name.trim(),
         description: channelForm.description.trim(),
         type: channelForm.type,
@@ -217,6 +226,47 @@ export default function Workspace() {
       setNewChannel(false);
     } catch (error) {
       console.error("Failed to create channel:", error);
+    }
+  }
+
+  async function editMessage(message, nextText) {
+    try {
+      const response = await api.put(`/messages/${message._id}`, {
+        text: nextText,
+      });
+      setMessages((current) =>
+        current.map((item) =>
+          item._id === message._id ? { ...item, ...response.data.message } : item
+        )
+      );
+    } catch (error) {
+      console.error("Failed to edit message:", error);
+    }
+  }
+
+  async function deleteMessage(message) {
+    try {
+      await api.delete(`/messages/${message._id}`);
+      setMessages((current) =>
+        current.filter((item) => item._id !== message._id)
+      );
+    } catch (error) {
+      console.error("Failed to delete message:", error);
+    }
+  }
+
+  async function togglePin(message) {
+    try {
+      const response = await api.post(`/messages/${message._id}/pin`);
+      setMessages((current) =>
+        current.map((item) =>
+          item._id === message._id
+            ? { ...item, pinned: response.data.pinned }
+            : item
+        )
+      );
+    } catch (error) {
+      console.error("Failed to update message pin:", error);
     }
   }
 
@@ -422,6 +472,9 @@ export default function Workspace() {
                     m={message}
                     mine={message.sender?._id === user?._id}
                     onReact={reactToMessage}
+                    onEdit={editMessage}
+                    onDelete={deleteMessage}
+                    onPin={togglePin}
                   />
                 ))}
 
@@ -679,7 +732,20 @@ export default function Workspace() {
   );
 }
 
-function Message({ m, mine, onReact }) {
+function Message({ m, mine, onReact, onEdit, onDelete, onPin }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(m.text);
+
+  function saveEdit() {
+    const nextText = draft.trim();
+    if (!nextText || nextText === m.text) {
+      setEditing(false);
+      return;
+    }
+    onEdit(m, nextText);
+    setEditing(false);
+  }
+
   return (
     <div className="group flex gap-3">
       <Avatar
@@ -710,9 +776,27 @@ function Message({ m, mine, onReact }) {
           )}
         </div>
 
-        <div className="mt-1 max-w-2xl rounded-2xl rounded-tl-md bg-[#f0f3ef] px-4 py-3 text-sm leading-6 text-[#34453e]">
-          {m.text}
-        </div>
+        {editing ? (
+          <div className="mt-1 flex max-w-2xl gap-2">
+            <input
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") saveEdit();
+                if (event.key === "Escape") setEditing(false);
+              }}
+              autoFocus
+              className="min-w-0 flex-1 rounded-xl border border-[#cbd7ce] px-3 py-2 text-sm outline-none focus:border-[#173d32]"
+            />
+            <button onClick={saveEdit} className="rounded-xl bg-[#173d32] px-3 text-xs font-bold text-white">
+              Save
+            </button>
+          </div>
+        ) : (
+          <div className="mt-1 max-w-2xl rounded-2xl rounded-tl-md bg-[#f0f3ef] px-4 py-3 text-sm leading-6 text-[#34453e]">
+            {m.text}
+          </div>
+        )}
 
         <div className="mt-1 flex flex-wrap items-center gap-1">
           {["👍", "❤️", "😂", "🎉"].map((emoji) => (
@@ -730,6 +814,33 @@ function Message({ m, mine, onReact }) {
               <Pin size={12} className="mr-1 inline" />
               pinned
             </span>
+          )}
+
+          <button
+            onClick={() => onPin(m)}
+            className="rounded-full bg-white px-2 py-1 text-xs text-[#65726b] shadow-sm hover:bg-[#f3f4f1]"
+            title={m.pinned ? "Unpin message" : "Pin message"}
+          >
+            <Pin size={12} />
+          </button>
+
+          {mine && !editing && (
+            <>
+              <button
+                onClick={() => setEditing(true)}
+                className="rounded-full bg-white px-2 py-1 text-xs text-[#65726b] shadow-sm hover:bg-[#f3f4f1]"
+                title="Edit message"
+              >
+                <Pencil size={12} />
+              </button>
+              <button
+                onClick={() => onDelete(m)}
+                className="rounded-full bg-white px-2 py-1 text-xs text-[#8a5149] shadow-sm hover:bg-[#f8ece9]"
+                title="Delete message"
+              >
+                <Trash2 size={12} />
+              </button>
+            </>
           )}
         </div>
       </div>

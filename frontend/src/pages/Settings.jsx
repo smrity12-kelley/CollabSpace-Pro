@@ -1,56 +1,16 @@
 import { useState } from "react";
+import { Bell, Check, Lock, Monitor, Moon, Palette, Shield, Sun, UserRound } from "lucide-react";
 import api from "../services/api";
 import { useAuth } from "../context";
-import { Card, Layout } from "../components";
+import { Card, Layout, SectionLabel } from "../components";
+
+const themes = [["light", "Light", "Bright and focused", Sun], ["dark", "Dark", "Easy on the eyes", Moon], ["system", "System", "Follow your device", Monitor]];
 
 export default function Settings() {
   const { user, setUser } = useAuth();
   const [theme, setTheme] = useState(user?.theme || "light");
   const [msg, setMsg] = useState("");
-
-  async function save() {
-    const r = await api.put("/auth/settings", { theme });
-    setUser(r.data.user);
-    localStorage.setItem("collab_user", JSON.stringify(r.data.user));
-    setMsg("Settings saved.");
-  }
-
-  return (
-    <Layout>
-      <div className="mx-auto max-w-3xl px-5 py-8">
-        <h1 className="text-4xl font-black">Settings</h1>
-
-        <Card className="mt-7 p-7">
-          <h2 className="text-xl font-black">Appearance</h2>
-
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {["light", "dark", "system"].map((x) => (
-              <button
-                key={x}
-                onClick={() => setTheme(x)}
-                className={`rounded-2xl border p-4 text-sm font-black ${
-                  theme === x
-                    ? "border-[#806ef0] bg-[#eeeafe]"
-                    : "bg-white"
-                }`}
-              >
-                {x}
-              </button>
-            ))}
-          </div>
-
-          <button
-            onClick={save}
-            className="mt-5 rounded-2xl bg-[#17352f] px-5 py-3 font-black text-white"
-          >
-            Save settings
-          </button>
-
-          {msg && (
-            <p className="mt-3 text-sm font-bold text-green-700">{msg}</p>
-          )}
-        </Card>
-      </div>
-    </Layout>
-  );
+  const [saving, setSaving] = useState(false);
+  async function save() { setSaving(true); setMsg(""); try { const response = await api.put("/auth/settings", { theme }); setUser(response.data.user); localStorage.setItem("collab_user", JSON.stringify(response.data.user)); setMsg("Appearance saved"); } catch { setMsg("Could not save settings"); } finally { setSaving(false); } }
+  return <Layout><div className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10"><div className="max-w-2xl"><SectionLabel>Workspace preferences</SectionLabel><h1 className="text-4xl font-black tracking-[-.045em] text-[#17352f]">Settings</h1><p className="mt-2 text-sm leading-6 text-[#71807a]">Tune CollabSpace to fit the way you work.</p></div><div className="mt-8 grid gap-6 lg:grid-cols-[220px_1fr]"><aside className="hidden lg:block"><div className="sticky top-28 space-y-1">{[[Palette, "Appearance", true], [UserRound, "Profile", false], [Bell, "Notifications", false], [Shield, "Privacy", false], [Lock, "Security", false]].map(([Icon, label, active]) => <button key={label} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold ${active ? "bg-[#153b32] text-white" : "text-[#71807a] hover:bg-white"}`}><Icon size={16} />{label}</button>)}</div></aside><div><Card className="overflow-hidden"><div className="border-b border-[#e5ebe6] p-5 sm:p-7"><div className="flex items-start gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e4f3ec] text-[#39705c]"><Palette size={19} /></span><div><h2 className="text-lg font-black text-[#17352f]">Appearance</h2><p className="mt-1 text-sm text-[#84918a]">Choose how CollabSpace looks on this device.</p></div></div></div><div className="p-5 sm:p-7"><div className="grid gap-3 sm:grid-cols-3">{themes.map(([value, label, description, Icon]) => <button key={value} onClick={() => setTheme(value)} className={`relative rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${theme === value ? "border-[#153b32] bg-[#eaf4ee] shadow-[0_8px_20px_rgba(21,59,50,.08)]" : "border-[#dce5df] bg-white hover:border-[#9eb8aa]"}`}><Icon size={18} className={theme === value ? "text-[#39705c]" : "text-[#84918a]"} /><p className="mt-5 text-sm font-black text-[#30483f]">{label}</p><p className="mt-1 text-xs text-[#89958f]">{description}</p>{theme === value && <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-[#153b32] text-white"><Check size={12} /></span>}</button>)}</div><div className="mt-7 flex items-center justify-between border-t border-[#e5ebe6] pt-5"><p className={`text-xs font-bold ${msg.includes("Could") ? "text-[#bd5745]" : "text-[#39705c]"}`}>{msg}</p><button onClick={save} disabled={saving} className="rounded-xl bg-[#153b32] px-5 py-3 text-xs font-black text-white transition hover:bg-[#205746] disabled:opacity-50">{saving ? "Saving..." : "Save changes"}</button></div></div></Card><Card className="mt-5 p-5 sm:p-7"><div className="flex items-start gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff0d0] text-[#a16b21]"><Bell size={18} /></span><div><h2 className="font-black text-[#17352f]">Notifications</h2><p className="mt-1 text-sm text-[#84918a]">Notification controls are managed from your profile preferences.</p></div></div></Card></div></div></div></Layout>;
 }
