@@ -15,7 +15,17 @@ import Analytics from "./pages/Analytics";
 import Settings from "./pages/Settings";
 
 function Guard({ children }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f4f6f1]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#153b32] border-t-transparent" />
+          <p className="text-sm font-bold text-[#153b32]">Loading CollabSpace...</p>
+        </div>
+      </div>
+    );
+  }
   return user ? children : <Navigate to="/login" replace />;
 }
 
@@ -34,6 +44,8 @@ export default function App() {
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/workspaces" element={<Workspaces />} />
                 <Route path="/workspace/:id" element={<Workspace />} />
+                <Route path="/workspace/:id/members" element={<Workspace defaultTab="members" />} />
+                <Route path="/workspace/:id/analytics" element={<Analytics />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/directory" element={<Directory />} />
                 <Route path="/user/:id" element={<UserProfile />} />
@@ -45,6 +57,7 @@ export default function App() {
                 <Route path="/search" element={<Search />} />
                 <Route path="/notifications" element={<Notifications />} />
                 <Route path="/tasks" element={<Tasks />} />
+                <Route path="/analytics" element={<Analytics />} />
                 <Route path="/analytics/:id" element={<Analytics />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route

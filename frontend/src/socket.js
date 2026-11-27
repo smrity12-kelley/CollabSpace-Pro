@@ -6,16 +6,24 @@ const SOCKET_URL =
 let socket = null;
 
 export function getSocket() {
-  if (!socket) {
-    const token =
-      localStorage.getItem("collab_token") || localStorage.getItem("token");
+  const token =
+    localStorage.getItem("collab_token") || localStorage.getItem("token");
 
+  if (!socket) {
     socket = io(SOCKET_URL, {
       auth: {
         token,
       },
       transports: ["websocket", "polling"],
+      reconnection: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
     });
+  } else if (token && socket.auth?.token !== token) {
+    socket.auth = { token };
+    if (!socket.connected) {
+      socket.connect();
+    }
   }
 
   return socket;

@@ -27,34 +27,52 @@ const server = http.createServer(app);
 
 const PORT = process.env.PORT || 5000;
 
-const allowedOrigins = [
+const defaultAllowedOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
+  "http://localhost:3000",
   "https://collabspace-pro.vercel.app",
 ];
+
+if (process.env.CLIENT_URL) {
+  defaultAllowedOrigins.push(process.env.CLIENT_URL.trim().replace(/\/$/, ""));
+}
+if (process.env.FRONTEND_URL) {
+  defaultAllowedOrigins.push(process.env.FRONTEND_URL.trim().replace(/\/$/, ""));
+}
+
+function isOriginAllowed(origin) {
+  if (!origin) return true;
+  if (defaultAllowedOrigins.includes(origin)) return true;
+  if (/^https:\/\/[\w-]+\.vercel\.app$/.test(origin)) return true;
+  if (/^http:\/\/localhost:\d+$/.test(origin)) return true;
+  return false;
+}
 
 app.use(
   cors({
     origin: function (origin, callback) {
-      // Allow requests without an origin, such as Postman/server-to-server requests
-      if (!origin) return callback(null, true);
-
-      if (allowedOrigins.includes(origin)) {
+      if (isOriginAllowed(origin)) {
         return callback(null, true);
       }
-
       return callback(new Error("Not allowed by CORS"));
     },
     credentials: true,
   })
 );
 
-app.use(express.json({ limit: "5mb" }));
+app.use(express.json({ limit: "15mb" }));
+app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 app.use(morgan("dev"));
 
 app.use(
   "/uploads",
-  express.static(path.join(__dirname, "uploads"))
+  express.static(path.join(__dirname, "uploads"), {
+    setHeaders: (res) => {
+      res.set("Access-Control-Allow-Origin", "*");
+      res.set("Cross-Origin-Resource-Policy", "cross-origin");
+    },
+  })
 );
 
 app.get("/", (req, res) => {
@@ -77,6 +95,27 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+const io = new Server(server, {
+  cors: {
+    origin: function (origin, callback) {
+      if (isOriginAllowed(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    credentials: true,
+  },
+});
+
+setupSocket(io);
+
+// Provide io instance on req for REST controllers
+app.use((req, res, next) => {
+  req.io = io;
+  next();
+});
+
 app.use("/api/auth", auth);
 app.use("/api/workspaces", workspaces);
 app.use("/api/channels", channels);
@@ -89,18 +128,32 @@ app.use("/api/analytics", analytics);
 app.use("/api/uploads", uploads);
 app.use("/api/users", users);
 
-const io = new Server(server, {
-  cors: {
-    origin: allowedOrigins,
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    credentials: true,
-  },
+// Central 404 handler for unknown API routes
+app.use("/api/*", (req, res) => {
+  res.status(404).json({ success: false, message: `Route not found: ${req.originalUrl}` });
 });
 
-setupSocket(io);
+// Central error handling middleware
+app.use((err, req, res, next) => {
+  console.error("API Error:", err);
+  if (err.name === "CastError") {
+    return res.status(400).json({ success: false, message: "Invalid resource identifier" });
+  }
+  if (err.name === "ValidationError") {
+    return res.status(400).json({ success: false, message: err.message });
+  }
+  const statusCode = err.status || err.statusCode || 500;
+  res.status(statusCode).json({
+    success: false,
+    message: err.message || "Internal server error",
+  });
+});
 
 (async () => {
   try {
+    if (!process.env.MONGODB_URI) {
+      console.warn("MONGODB_URI not found in environment, please check .env");
+    }
     await mongoose.connect(process.env.MONGODB_URI);
 
     console.log("MongoDB connected");
